@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.RequestedApp.Name}} · Polder</title>
+  <link rel="stylesheet" href="/console/assets/console.css">
+</head>
+<body>
+  {{- template "bar"}}
+  <div class="columns">
+    {{- template "menu"}}
+    <main class="page detail">
+      <nav class="crumbs">
+        <a href="/console/apps">Apps</a><span>/</span>
+        {{.RequestedApp.Name}}
+      </nav>
+      <div class="app-head">
+        <span class="tile large {{.RequestedApp.TileHueClass}}">{{.RequestedApp.TileLetter}}</span>
+        <div class="app-title">
+          <h1 class="t-page">{{.RequestedApp.Name}}</h1>
+          <span class="phase waiting-for-approval">Waiting for approval</span>
+        </div>
+        {{- template "publish-request-buttons" .PublishRequestID}}
+      </div>
+      <dl class="facts">
+        <div>
+          <dt class="t-label">Image</dt>
+          <dd class="t-mono-small">{{.RequestedApp.ImageDigest}}</dd>
+        </div>
+      </dl>
+      <section class="section">
+        <h2 class="t-label">
+          Hosts it asks to call<span class="count">{{len .RequestedApp.Hosts}}</span>
+        </h2>
+        <ul class="hosts">
+          {{- range .RequestedApp.Hosts}}
+          <li>{{.}}<span class="port">:443</span></li>
+          {{- end}}
+        </ul>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

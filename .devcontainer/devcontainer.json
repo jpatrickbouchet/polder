@@ -1,0 +1,52 @@
+{
+  "name": "Polder",
+  "image": "mcr.microsoft.com/devcontainers/go:1.27-trixie",
+  "features": {
+    // The docker command. It talks to the Docker that runs this container, so a cluster
+    // that kind creates runs beside this container and not inside it.
+    // "moby" is off because Debian trixie has no Moby packages.
+    "ghcr.io/devcontainers/features/docker-outside-of-docker:1": {
+      "moby": false
+    },
+    // kubectl only. Its version follows the Kubernetes version of kind's default node image.
+    "ghcr.io/devcontainers/features/kubectl-helm-minikube:1": {
+      "version": "1.37.2",
+      "helm": "none",
+      "minikube": "none"
+    },
+    // Installs Python, Ruff and mypy, which the checks of examples/python-app need. Their
+    // versions are the ones of .github/workflows/example-python-app-checks.yml.
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.15",
+      "toolsToInstall": "ruff==0.17.6,mypy==2.4.1"
+    }
+  },
+  // Use the machine's Docker socket directly. The feature's default socket is a relay that
+  // cuts off a command half a second after its input ends, and kind runs such commands.
+  // See https://github.com/devcontainers/features/issues/483.
+  "containerEnv": {
+    "DOCKER_HOST": "unix:///var/run/docker-host.sock"
+  },
+  // On Docker Desktop, that socket belongs to group 0. Every process in the container is
+  // in that group from the start. A group added later does not reach a terminal that is
+  // already running.
+  "runArgs": ["--group-add", "0"],
+  // kind and Tilt have no official Dev Container feature.
+  "onCreateCommand": {
+    // Installs kind as its documentation says. Go checks the download against its
+    // checksum database.
+    "kind": "go install sigs.k8s.io/kind@v0.33.0",
+    // Installs Tilt from its release, and checks the download against its checksum.
+    "tilt": ".devcontainer/install-tilt.sh"
+  },
+  // Forwards the port of Tilt's web page, which shows the state and the logs of each
+  // part while "tilt up" runs. A browser on the Docker host then opens
+  // http://localhost:10350.
+  "forwardPorts": [10350],
+  // The editor forwards no port of this container by itself. kind already publishes
+  // Polder's two ports on the Docker host. A forwarded port takes the same number there,
+  // and the cluster then cannot be created.
+  "otherPortsAttributes": {
+    "onAutoForward": "ignore"
+  }
+}

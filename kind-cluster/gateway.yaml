@@ -1,0 +1,161 @@
+# The gateway: the one way in to the apps published with Polder. It is Traefik. create.sh
+# applies this file after the types of the Gateway API.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: polder-gateway
+  labels:
+    # Security: Kubernetes refuses, in this namespace, a pod that runs as root, that asks
+    # for extra privileges, or that has no seccomp profile to filter its system calls.
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gateway
+  namespace: polder-gateway
+---
+# Security: what Traefik may do in the cluster. It reads, and it changes nothing but the
+# status of the objects of the Gateway API. The list is the one that Traefik publishes for
+# the Gateway API, without the pods and the TCP routes, which it does not need here.
+# Traefik does not start with less: it reads every Secret and ConfigMap of the cluster.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: polder-gateway
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [list, watch]
+  - apiGroups: [""]
+    resources: [services, secrets, configmaps]
+    verbs: [get, list, watch]
+  - apiGroups: [discovery.k8s.io]
+    resources: [endpointslices]
+    verbs: [list, watch]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources:
+      - gatewayclasses
+      - gateways
+      - httproutes
+      - grpcroutes
+      - tlsroutes
+      - referencegrants
+      - backendtlspolicies
+    verbs: [get, list, watch]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources:
+      - gatewayclasses/status
+      - gateways/status
+      - httproutes/status
+      - grpcroutes/status
+      - tlsroutes/status
+      - backendtlspolicies/status
+    verbs: [update]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: polder-gateway
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: polder-gateway
+subjects:
+  - kind: ServiceAccount
+    name: gateway
+    namespace: polder-gateway
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+  namespace: polder-gateway
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      role: gateway
+  template:
+    metadata:
+      labels:
+        role: gateway
+    spec:
+      serviceAccountName: gateway
+      containers:
+        - name: traefik
+          image: traefik:v3.7.19
+          args:
+            # Traefik takes its routes from the objects of the Gateway API.
+            - --providers.kubernetesgateway=true
+            # The port for the requests to the apps published with Polder.
+            - --entrypoints.web.address=:8000
+            # The port for the readiness check, which no Service opens.
+            - --entrypoints.ping.address=:8082
+            - --ping=true
+            - --ping.entrypoint=ping
+            # One line per request, in the pod's log.
+            - --accesslog=true
+            # Traefik calls no outside server to look for a newer version.
+            - --global.checknewversion=false
+          # Security: Traefik does not run as root, cannot gain privileges, cannot write to
+          # the files of its image, holds no Linux capability, and has its system calls
+          # filtered.
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 65532
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          ports:
+            - containerPort: 8000
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: 8082
+---
+# The gateway's port on the kind node. kind.yaml publishes it as port 8901 of the Docker
+# host.
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+  namespace: polder-gateway
+spec:
+  type: NodePort
+  selector:
+    role: gateway
+  ports:
+    - port: 8000
+      nodePort: 30080
+---
+# Gives the gateways of the class "polder" to Traefik.
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: polder
+spec:
+  controllerName: traefik.io/gateway-controller
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: apps
+  namespace: polder-gateway
+spec:
+  gatewayClassName: polder
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 8000
+      allowedRoutes:
+        namespaces:
+          # Security: the gateway takes an HTTPRoute only from a namespace that has this
+          # label.
+          from: Selector
+          selector:
+            matchLabels:
+              app.kubernetes.io/managed-by: polder

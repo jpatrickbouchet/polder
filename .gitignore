@@ -1,0 +1,6 @@
+# The two files that `go test -cpuprofile` writes: the profile and the test's program.
+*.prof
+*.test
+
+# The program that the Tiltfile compiles.
+.tilt-build/

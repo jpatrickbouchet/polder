@@ -1,0 +1,153 @@
+# The namespace of an app and its four network rules: two apply to the app's pod, and two to
+# its egress proxy's pod. The backend fills this file in for each app and applies it first,
+# before app-egress-proxy.yaml and app.yaml.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: {{quote .Namespace}}
+  labels:
+    # Security: Kubernetes refuses, in this namespace, a pod that runs as root, that asks
+    # for extra privileges, or that has no seccomp profile to filter its system calls.
+    # "restricted" is the strictest of the three levels that Kubernetes defines. It lowers
+    # the risk that the code of an app breaks out of its container.
+    pod-security.kubernetes.io/enforce: restricted
+    # The gateway of kind-cluster/gateway.yaml takes an HTTPRoute only from a namespace that has
+    # this label.
+    {{.ManagedByLabelName}}: {{quote .NamespaceManagerName}}
+---
+# Security: the app's pod opens a connection to its egress proxy and to nothing else. So
+# every call of the app goes through the egress proxy, which refuses a host that the app's
+# contract does not name. The rule comes before the app, so the app never runs without it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: app-reaches-only-its-egress-proxy
+  namespace: {{quote .Namespace}}
+spec:
+  podSelector:
+    matchLabels:
+      role: app
+  policyTypes:
+    - Egress
+  egress:
+    - to:
+        # A selector with no namespace matches pods of this namespace only. So the app
+        # cannot reach the egress proxy of another app.
+        - podSelector:
+            matchLabels:
+              role: egress-proxy
+      ports:
+        - protocol: TCP
+          port: {{.EgressProxyPort}}
+---
+# Security: the app's pod accepts a connection from the gateway's pod only, and only on
+# the port that the app listens on. It comes before the app, so the app never runs
+# without it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: app-is-reached-only-by-the-gateway
+  namespace: {{quote .Namespace}}
+spec:
+  podSelector:
+    matchLabels:
+      role: app
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        # The gateway's pod, as kind-cluster/gateway.yaml names it.
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{quote .GatewayNamespace}}
+          podSelector:
+            matchLabels:
+              role: {{quote .GatewayRoleName}}
+      ports:
+        - protocol: TCP
+          port: {{.AppPort}}
+---
+# Security: the egress proxy's pod opens a connection to the cluster's DNS, and to a public
+# address on port 443, and to nothing else. Without this rule, an app whose contract names
+# a host inside the cluster reaches that host through its egress proxy, which is
+# server-side request forgery (SSRF). The rule applies to the address, so the name in the
+# contract does not matter. It comes before the egress proxy, so the egress proxy never
+# runs without it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-proxy-reaches-only-public-addresses
+  namespace: {{quote .Namespace}}
+spec:
+  podSelector:
+    matchLabels:
+      role: egress-proxy
+  policyTypes:
+    - Egress
+  egress:
+    # The cluster's DNS. The egress proxy looks up the name of each host that it opens a
+    # tunnel to.
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{quote .ClusterDNSNamespace}}
+          podSelector:
+            matchLabels:
+              k8s-app: {{quote .ClusterDNSName}}
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            # The addresses that are not public: every block of IANA's registry of
+            # special-purpose IPv4 addresses (iana-ipv4-special-registry), and multicast,
+            # which is 224.0.0.0/4. A block that is inside another one is not listed. The
+            # rule names no IPv6 range, so every IPv6 address stays closed.
+            except:
+              - 0.0.0.0/8
+              - 10.0.0.0/8
+              - 100.64.0.0/10
+              - 127.0.0.0/8
+              - 169.254.0.0/16
+              - 172.16.0.0/12
+              - 192.0.0.0/24
+              - 192.0.2.0/24
+              - 192.31.196.0/24
+              - 192.52.193.0/24
+              - 192.88.99.0/24
+              - 192.168.0.0/16
+              - 192.175.48.0/24
+              - 198.18.0.0/15
+              - 198.51.100.0/24
+              - 203.0.113.0/24
+              - 224.0.0.0/4
+              - 240.0.0.0/4
+      ports:
+        - protocol: TCP
+          port: 443
+---
+# Security: the egress proxy's pod accepts a connection from the app's pod only, and only
+# on the port that the egress proxy listens on. So no other pod of the cluster gets out
+# through this egress proxy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: egress-proxy-is-reached-only-by-the-app
+  namespace: {{quote .Namespace}}
+spec:
+  podSelector:
+    matchLabels:
+      role: egress-proxy
+  policyTypes:
+    - Ingress
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              role: app
+      ports:
+        - protocol: TCP
+          port: {{.EgressProxyPort}}

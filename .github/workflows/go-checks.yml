@@ -1,0 +1,51 @@
+name: Go checks
+
+# Runs on every pull request, and on main after a merge.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The two jobs only read the repository.
+permissions:
+  contents: read
+
+jobs:
+  # go vet, the unit tests and one run of each benchmark.
+  vet-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      # Each action is pinned to the commit of its release, so that a moved tag cannot
+      # change what runs here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The Go version comes from go.mod, so that CI and the Dev Container agree.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      # -race reports two goroutines that touch the same data without a lock.
+      - run: go test -race ./...
+      # Each benchmark runs its loop once, which proves that it still works. This step does
+      # not detect a benchmark that became slower: one loop measures nothing, and CI's
+      # runners differ from one run to the next. Two versions are compared by hand, with
+      # benchstat, on the same computer. -run '^$' keeps the unit tests from running a
+      # second time.
+      - run: go test -race -run '^$' -bench . -benchtime 1x ./...
+
+  # golangci-lint, with the linters that .golangci.yml names.
+  golangci-lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      # The linter's version is fixed, so that a new release cannot fail every pull request
+      # at once.
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.15.0

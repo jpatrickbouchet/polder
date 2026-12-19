@@ -1,0 +1,11 @@
+{{/* The bar at the top of each page of the console, and the menu at its left. */}}
+{{define "bar"}}
+  <header class="bar">
+    <a class="home" href="/console/apps">
+      <span class="wordmark">Polder</span>
+    </a>
+  </header>
+{{- end}}
+{{define "menu"}}
+    <nav class="menu"><a class="current" aria-current="page" href="/console/apps">Apps</a></nav>
+{{- end}}

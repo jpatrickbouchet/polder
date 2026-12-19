@@ -1,0 +1,44 @@
+# The cluster that kind creates for Polder: one node. create.sh gives this file to kind.
+# With RESTRICTED=1 it adds lines under the node, so the node stays the last entry.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+networking:
+  # kind's own network plugin is left out. create.sh installs Calico instead, because the
+  # network plugin must enforce the network rules.
+  disableDefaultCNI: true
+  # The range of the pods' addresses. The network rule of registry.yaml names it.
+  podSubnet: 10.244.0.0/16
+nodes:
+  - role: control-plane
+    # The kind node is a Docker container. The gateway listens on port 30080 of that
+    # container, as gateway.yaml sets it. The lines below make Docker publish that port as
+    # port 8901 of the Docker host. So a browser on the Docker host reaches the gateway at
+    # http://APP_NAME.localhost:8901, where APP_NAME is the name of an app published with
+    # Polder.
+    extraPortMappings:
+      - containerPort: 30080
+        hostPort: 8901
+        # Security: Docker opens port 8901 on the address 127.0.0.1 of the Docker host
+        # only, so no other computer on the network can connect to it. Polder does not
+        # check yet who opens an app published with Polder. Whoever can connect to this
+        # port can open every one of them.
+        listenAddress: 127.0.0.1
+      # polder-server listens on port 30090 of the kind node, as polder-server.yaml sets it. Docker
+      # publishes that port as port 8900 of the Docker host.
+      - containerPort: 30090
+        hostPort: 8900
+        # Security: Docker opens port 8900 on the address 127.0.0.1 of the Docker host
+        # only, so no other computer on the network can connect to it. polder-server does not
+        # check yet who publishes. Whoever can connect to this port can start a program in
+        # the cluster.
+        listenAddress: 127.0.0.1
+      # The registry listens on port 30092 of the kind node, as registry.yaml sets it. Docker
+      # publishes that port as port 8902 of the Docker host. A person pushes an image to
+      # localhost:8902 with "docker push".
+      - containerPort: 30092
+        hostPort: 8902
+        # Security: Docker opens port 8902 on the address 127.0.0.1 of the Docker host
+        # only, so no other computer on the network can connect to it. The registry has no
+        # accounts. Whoever can connect to this port can read every image in the registry,
+        # and push one.
+        listenAddress: 127.0.0.1

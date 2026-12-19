@@ -1,0 +1,10 @@
+{{/* Defines the two buttons of the page of a PublishRequest. The dot is the ID of that
+     PublishRequest. */}}
+{{define "publish-request-buttons"}}
+        <form class="buttons" method="post">
+          <button class="button quiet"
+            formaction="/console/approvals/{{.}}/refuse">Refuse</button>
+          <button class="button"
+            formaction="/console/approvals/{{.}}/approve">Approve and publish</button>
+        </form>
+{{- end}}

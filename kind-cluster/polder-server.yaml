@@ -1,0 +1,171 @@
+# polder-server, the service that a coding assistant talks to, with the rights that it holds on
+# the cluster. create.sh applies this file after the gateway.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: polder-system
+  labels:
+    # Security: Kubernetes refuses, in this namespace, a pod that runs as root, that asks
+    # for extra privileges, or that has no seccomp profile to filter its system calls.
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: polder-server
+  namespace: polder-system
+---
+# Security: what polder-server may do in the cluster. It creates and changes the kinds of
+# object that a published app is made of. It reads which apps exist, what was published for
+# an app and what the status of an app needs. It may do so in every namespace, because the
+# namespace of an app does not exist before the app is published. It creates, reads, lists
+# and deletes PublishRequest objects, and deletes no other object.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: polder-server
+rules:
+  - apiGroups: [""]
+    resources: [namespaces, configmaps, services]
+    verbs: [create, patch]
+  - apiGroups: [networking.k8s.io]
+    resources: [networkpolicies]
+    verbs: [create, patch]
+  - apiGroups: [gateway.networking.k8s.io]
+    resources: [httproutes]
+    verbs: [create, patch]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [create, patch, get]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [list]
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
+  # polder-server finds the apps by their namespaces.
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [list]
+  # polder-server reads the contract of an app, and no other ConfigMap.
+  - apiGroups: [""]
+    resources: [configmaps]
+    resourceNames: [contract]
+    verbs: [get]
+  # polder-server holds no right to change a PublishRequest object.
+  - apiGroups: [polder.jpbouchet.com]
+    resources: [publishrequests]
+    verbs: [create, get, list, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: polder-server
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: polder-server
+subjects:
+  - kind: ServiceAccount
+    name: polder-server
+    namespace: polder-system
+---
+# Security: the cluster's API refuses a request of polder-server outside the namespaces of
+# apps, whose names start with "app-". The ClusterRole above cannot say it, because a role
+# cannot name a namespace that does not exist yet. The policy names one exception: a
+# PublishRequest object, which is in no namespace.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: polder-server-changes-only-the-namespaces-of-apps
+spec:
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["*"]
+        apiVersions: ["*"]
+        operations: ["*"]
+        resources: ["*"]
+  matchConditions:
+    - name: the-request-comes-from-polder-server
+      expression: >-
+        request.userInfo.username == "system:serviceaccount:polder-system:polder-server"
+  validations:
+    - expression: >-
+        (request.resource.group == "polder.jpbouchet.com"
+        && request.resource.resource == "publishrequests")
+        || request.namespace.startsWith("app-")
+      message: >-
+        polder-server writes only a PublishRequest object, or an object in a namespace whose
+        name starts with "app-".
+---
+# Makes the cluster's API refuse a request that the policy above does not accept.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: polder-server-changes-only-the-namespaces-of-apps
+spec:
+  policyName: polder-server-changes-only-the-namespaces-of-apps
+  validationActions: ["Deny"]
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: polder-server
+  namespace: polder-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      role: api
+  template:
+    metadata:
+      labels:
+        role: api
+    spec:
+      serviceAccountName: polder-server
+      containers:
+        - name: polder-server
+          image: polder-server:dev
+          # create.sh builds the image and puts it in the node. The node never pulls it.
+          imagePullPolicy: Never
+          args:
+            # polder-server listens on every address of its pod, so that its Service reaches
+            # it.
+            - -listen-address=:8900
+            # The Dev Container reaches polder-server under the name of the kind node. Only
+            # Docker's own network gives that name an address.
+            - -allowed-host-names=polder-control-plane
+            # Its metrics keep their default address, which is the loopback address of
+            # the pod. kubectl port-forward reaches them there, and no other pod does.
+          # Security: polder-server does not run as root, cannot gain privileges, cannot
+          # write to the files of its image, holds no Linux capability, and has its system
+          # calls filtered.
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          ports:
+            - containerPort: 8900
+          # The pod is ready when polder-server accepts connections.
+          readinessProbe:
+            tcpSocket:
+              port: 8900
+---
+# The port of polder-server on the kind node. kind.yaml publishes it as port 8900 of the Docker
+# host.
+apiVersion: v1
+kind: Service
+metadata:
+  name: polder-server
+  namespace: polder-system
+spec:
+  type: NodePort
+  selector:
+    role: api
+  ports:
+    - port: 8900
+      nodePort: 30090

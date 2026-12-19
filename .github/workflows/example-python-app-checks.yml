@@ -1,0 +1,36 @@
+name: Example Python app checks
+
+# Runs on every pull request, and on main after a merge.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The job only reads the repository.
+permissions:
+  contents: read
+
+jobs:
+  # The checks of examples/python-app: its format, its faults and its type hints. The
+  # settings of Ruff and of mypy are in its pyproject.toml.
+  ruff-and-mypy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: examples/python-app
+    steps:
+      # Each action is pinned to the commit of its release, so that a moved tag cannot
+      # change what runs here.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The Python of the app's image, which examples/python-app/Dockerfile names.
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.15"
+      # The version of each tool is fixed, so that a new release cannot fail every pull
+      # request at once.
+      - run: pip install ruff==0.17.6 mypy==2.4.1
+      - run: ruff format --check
+      - run: ruff check
+      - run: mypy .

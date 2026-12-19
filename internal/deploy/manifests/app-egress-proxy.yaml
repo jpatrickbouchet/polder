@@ -1,0 +1,77 @@
+# The egress proxy of an app, with the app's contract. The backend fills this file in for
+# each app. It applies it after app-namespace.yaml and before app.yaml.
+
+# The app's contract, as its author wrote it.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{quote .ContractConfigMapName}}
+  namespace: {{quote .Namespace}}
+data:
+  {{.ContractFilename}}: {{quote .Contract}}
+---
+# The egress proxy, in a pod of its own.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: egress-proxy
+  namespace: {{quote .Namespace}}
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      role: egress-proxy
+  template:
+    metadata:
+      labels:
+        # The network rule finds the egress proxy's pod by this label.
+        role: egress-proxy
+      annotations:
+        # An egress proxy reads its contract once, when it starts. This value changes with the
+        # contract, and a change here makes Kubernetes start a new egress proxy.
+        contract-sha256: {{quote .ContractHash}}
+    spec:
+      # Security: the egress proxy gets no credential for the cluster's API.
+      automountServiceAccountToken: false
+      containers:
+        - name: egress-proxy
+          image: {{quote .EgressProxyImage}}
+          # The image is already in the node. The node never pulls it.
+          imagePullPolicy: Never
+          # Security: the egress proxy does not run as root, cannot gain privileges, holds
+          # no Linux capability, and has its system calls filtered. The "restricted" level
+          # of the app's namespace asks it of every container.
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          ports:
+            - containerPort: {{.EgressProxyPort}}
+          # The pod is ready when the egress proxy accepts connections.
+          readinessProbe:
+            tcpSocket:
+              port: {{.EgressProxyPort}}
+          volumeMounts:
+            - name: contract
+              mountPath: {{quote .ContractDirectory}}
+              readOnly: true
+      volumes:
+        - name: contract
+          configMap:
+            name: {{quote .ContractConfigMapName}}
+---
+# The egress proxy's address. Kubernetes chooses it. The backend reads it and gives it to the
+# app, because the app cannot look up a name.
+apiVersion: v1
+kind: Service
+metadata:
+  name: egress-proxy
+  namespace: {{quote .Namespace}}
+spec:
+  selector:
+    role: egress-proxy
+  ports:
+    - port: {{.EgressProxyPort}}

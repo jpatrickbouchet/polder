@@ -1,0 +1,40 @@
+name: End-to-end test
+
+# Runs on every pull request, and on main after a merge. Filters no path, because GitHub
+# leaves a required check that a filter skipped as pending, and the pull request then
+# cannot be merged.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# The job only reads the repository.
+permissions:
+  contents: read
+
+jobs:
+  # The end-to-end test, on a kind cluster that the job creates with the image of
+  # kind-cluster/Dockerfile, as a person who tries Polder does. A container of the same
+  # image runs the test, as a contributor does. The runner brings Docker and kubectl.
+  end-to-end-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: docker build --file kind-cluster/Dockerfile --tag polder-kind-cluster .
+      - run: >-
+          docker run --rm --volume /var/run/docker.sock:/var/run/docker.sock
+          polder-kind-cluster
+      - run: >-
+          docker run --rm --volume /var/run/docker.sock:/var/run/docker.sock
+          --entrypoint test/end-to-end-test.sh polder-kind-cluster
+      # What the cluster holds, to find why a step failed. kind, in the image, prints the
+      # kubeconfig of the cluster for the runner's kubectl.
+      - if: failure()
+        run: |
+          docker run --rm --volume /var/run/docker.sock:/var/run/docker.sock \
+            --entrypoint kind polder-kind-cluster get kubeconfig --name polder > kubeconfig
+          kubectl --kubeconfig kubeconfig get pods --all-namespaces --output wide
+          kubectl --kubeconfig kubeconfig get events --all-namespaces

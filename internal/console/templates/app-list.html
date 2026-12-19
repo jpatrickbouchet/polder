@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apps · Polder</title>
+  <link rel="stylesheet" href="/console/assets/console.css">
+</head>
+<body>
+  {{- template "bar"}}
+  <div class="columns">
+    {{- template "menu"}}
+    <main class="page">
+      {{- with .Figures}}
+      <div class="figures">
+        <div class="figure">
+          <span class="number">{{.Apps}}</span>
+          <span class="t-label">{{if eq .Apps 1}}app{{else}}apps{{end}}</span>
+        </div>
+        <div class="figure running">
+          <span class="number">{{.Running}}</span>
+          <span class="t-label">running</span>
+        </div>
+        <div class="figure starting">
+          <span class="number">{{.Starting}}</span>
+          <span class="t-label">starting</span>
+        </div>
+        <div class="figure cannot-start">
+          <span class="number">{{.CannotStart}}</span>
+          <span class="t-label">cannot start</span>
+        </div>
+        <div class="figure waiting-for-approval">
+          <span class="number">{{.WaitingForApproval}}</span>
+          <span class="t-label">waiting for approval</span>
+        </div>
+      </div>
+      {{- end}}
+      <div class="scroll">
+        <table class="apps">
+          <thead>
+            <tr>
+              <th class="column-app">App</th>
+              <th class="column-phase">Status</th>
+              <th>Hosts it may call</th>
+              <th class="column-open"></th>
+            </tr>
+          </thead>
+          <tbody>
+          {{- range .Rows}}
+          <tr>
+            <td>
+              <div class="app">
+                <span class="tile {{.App.TileHueClass}}">
+                  {{- .App.TileLetter}}
+                  {{- if .App.WaitingPublishRequestID}}<span class="dot"></span>{{end -}}
+                </span>
+                {{- if .Published}}
+                <a class="t-name" href="/console/apps/{{.App.Name}}">{{.App.Name}}</a>
+                {{- else}}
+                <a class="t-name" href="/console/approvals/{{.App.WaitingPublishRequestID}}">
+                  {{- .App.Name -}}
+                </a>
+                {{- end}}
+              </div>
+            </td>
+            {{- if .Published}}
+            <td>
+              <div class="statuses">
+                <span class="phase {{.App.PhaseClass}}">{{.App.PhaseLabel}}</span>
+                {{- if .App.WaitingPublishRequestID}}
+                <a class="phase waiting-for-approval"
+                  href="/console/approvals/{{.App.WaitingPublishRequestID}}">
+                  <span>New version waiting</span>
+                </a>
+                {{- end}}
+              </div>
+            </td>
+            <td><span class="count">{{len .App.Hosts}}</span></td>
+            <td>
+              <a class="open" href="{{.App.URL}}" target="_blank" rel="noopener noreferrer"
+                title="Open the app" aria-label="Open {{.App.Name}}">
+              {{- template "open-icon"}}
+              </a>
+            </td>
+            {{- else}}
+            <td><span class="phase waiting-for-approval">Waiting for approval</span></td>
+            <td></td>
+            <td></td>
+            {{- end}}
+          </tr>
+          {{- end}}
+          </tbody>
+        </table>
+      </div>
+      {{- if not .Rows}}
+      <div class="empty">No apps yet.</div>
+      {{- end}}
+    </main>
+  </div>
+</body>
+</html>
+{{/* The icon of the link that opens an app. */}}
+{{define "open-icon"}}
+<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor"
+  stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M7 3H4.5A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13h7a1.5 1.5 0 0 0 1.5-1.5V9"/>
+  <path d="M9.5 3H13v3.5"/>
+  <path d="M13 3 7.5 8.5"/>
+</svg>
+{{- end}}

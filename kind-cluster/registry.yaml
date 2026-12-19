@@ -1,0 +1,122 @@
+# Polder's registry, which stores the images of published apps. It is the registry of the
+# Distribution project. create.sh applies this file after polder-server.yaml, which creates the
+# namespace.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: registry
+  namespace: polder-system
+data:
+  # The image comes with a config for development. This one replaces it.
+  config.yml: |
+    version: 0.1
+    log:
+      level: info
+    storage:
+      filesystem:
+        rootdirectory: /var/lib/registry
+    http:
+      addr: :5000
+---
+# A StatefulSet gives the pod a disk of its own, and never runs two pods on that disk.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: registry
+  namespace: polder-system
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      role: registry
+  template:
+    metadata:
+      labels:
+        role: registry
+    spec:
+      # Security: the registry gets no credential for the cluster's API.
+      automountServiceAccountToken: false
+      # Security: the registry does not run as root, and has its system calls filtered.
+      securityContext:
+        # The image runs as root by default. The registry needs no right of root.
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        # The disk belongs to this group, so that the registry can write to it.
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: registry
+          image: registry:3.1.2
+          # Security: the registry cannot gain privileges, cannot write to the files of its
+          # image, and holds no Linux capability.
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          ports:
+            - containerPort: 5000
+          volumeMounts:
+            - name: config
+              mountPath: /etc/distribution
+            - name: images
+              mountPath: /var/lib/registry
+          # The pod is ready when the registry answers.
+          readinessProbe:
+            httpGet:
+              path: /v2/
+              port: 5000
+      volumes:
+        - name: config
+          configMap:
+            name: registry
+  volumeClaimTemplates:
+    - metadata:
+        name: images
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 5Gi
+---
+# The registry's port on the kind node. kind.yaml publishes it as port 8902 of the Docker
+# host.
+apiVersion: v1
+kind: Service
+metadata:
+  name: registry
+  namespace: polder-system
+spec:
+  type: NodePort
+  selector:
+    role: registry
+  ports:
+    - port: 5000
+      nodePort: 30092
+---
+# Security: no pod reaches the registry, and the registry reaches nothing. The registry has
+# no accounts, so whoever reaches it can replace the image of an app. A connection that
+# enters through the node's port passes, because a person pushes an image that way. The
+# node still reaches the registry, because a network rule never applies to the node that
+# the pod runs on.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: registry-is-reached-by-no-pod
+  namespace: polder-system
+spec:
+  podSelector:
+    matchLabels:
+      role: registry
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            # The range of the pods' addresses, as kind.yaml sets it.
+            except: [10.244.0.0/16]
+      ports:
+        - protocol: TCP
+          port: 5000

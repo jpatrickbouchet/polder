@@ -1,0 +1,31 @@
+# The image of polder-server that Tilt builds, for development only. The Tiltfile at the
+# root of the repository names this file. The image holds a shell, which the image of
+# cmd/polder-server/Dockerfile does not: Tilt needs one to copy a new program into the
+# running container. Never publish this image.
+
+# Holds the two programs that restart polder-server after Tilt copied a new one in.
+FROM tiltdev/restart-helper:2026-10-21@sha256:f2c1c90d64d5c3eebc502c69daccd311f9529a25995071da197a8fcc10f43a98 \
+  AS restart-helper
+
+FROM alpine:3.25.0@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
+COPY --from=restart-helper /tilt-restart-wrapper /entr /
+
+# The program that the Tiltfile compiled, outside Docker.
+COPY .tilt-build/polder-server /polder-server
+
+# Starts polder-server from /tilt, the one folder that the container can write to. The
+# script copies the program of the image there, then starts it under tilt-restart-wrapper,
+# which starts it again each time Tilt changes the file /tilt/restart.
+COPY --chmod=755 <<'EOF' /start-polder-server.sh
+#!/bin/sh
+set -eu
+cp /polder-server /tilt/polder-server
+touch /tilt/restart
+exec /tilt-restart-wrapper --watch_file=/tilt/restart /tilt/polder-server "$@"
+EOF
+
+# The user is the one of cmd/polder-server/Dockerfile.
+USER 65532:65532
+
+EXPOSE 8900
+ENTRYPOINT ["/start-polder-server.sh"]

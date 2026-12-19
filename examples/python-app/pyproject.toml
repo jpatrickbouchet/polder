@@ -1,0 +1,12 @@
+# The settings of the two tools that check the example app. The workflow
+# .github/workflows/example-python-app-checks.yml runs them on every pull request.
+
+[tool.ruff.lint]
+# E and F are Ruff's defaults: the errors of pycodestyle and of Pyflakes. I sorts the
+# imports. B finds likely bugs, UP finds syntax that a newer Python replaced, and S finds
+# common security faults.
+select = ["E", "F", "I", "B", "UP", "S"]
+
+[tool.mypy]
+# Every function must have type hints, and each hint must be right.
+strict = true

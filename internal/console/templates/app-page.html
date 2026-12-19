@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{.Name}} · Polder</title>
+  <link rel="stylesheet" href="/console/assets/console.css">
+</head>
+<body>
+  {{- template "bar"}}
+  <div class="columns">
+    {{- template "menu"}}
+    <main class="page detail">
+      <nav class="crumbs"><a href="/console/apps">Apps</a><span>/</span>{{.Name}}</nav>
+      <div class="app-head">
+        <span class="tile large {{.TileHueClass}}">{{.TileLetter}}</span>
+        <div class="app-title">
+          <h1 class="t-page">{{.Name}}</h1>
+          <div class="statuses">
+            <span class="phase {{.PhaseClass}}">{{.PhaseLabel}}</span>
+            {{- if .WaitingPublishRequestID}}
+            <a class="phase waiting-for-approval" href="/console/approvals/{{.WaitingPublishRequestID}}">
+              <span>New version waiting</span>
+            </a>
+            {{- end}}
+          </div>
+        </div>
+        <div class="buttons">
+          {{- if .WaitingPublishRequestID}}
+          <a class="button review" href="/console/approvals/{{.WaitingPublishRequestID}}">
+            {{- ""}}Review new version</a>
+          {{- end}}
+          <a class="button" href="{{.URL}}" target="_blank" rel="noopener noreferrer">
+            {{- ""}}Open the app</a>
+        </div>
+      </div>
+      <dl class="facts">
+        {{- if .Reason}}
+        <div>
+          <dt class="t-label">Reason</dt>
+          <dd>{{.Reason}}</dd>
+        </div>
+        {{- end}}
+        <div>
+          <dt class="t-label">Address</dt>
+          <dd><a href="{{.URL}}">{{.URL}}</a></dd>
+        </div>
+        <div>
+          <dt class="t-label">Image</dt>
+          <dd class="t-mono-small">{{.ImageDigest}}</dd>
+        </div>
+      </dl>
+      <section class="section">
+        <h2 class="t-label">Hosts it may call<span class="count">{{len .Hosts}}</span></h2>
+        {{- if .Hosts}}
+        <ul class="hosts">
+          {{- range .Hosts}}
+          <li>{{.}}<span class="port">:443</span></li>
+          {{- end}}
+        </ul>
+        {{- else}}
+        <p class="empty">The app may call no host.</p>
+        {{- end}}
+      </section>
+    </main>
+  </div>
+</body>
+</html>

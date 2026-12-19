@@ -1,0 +1,218 @@
+/* The stylesheet of Polder's console. The look is dark and flat: no shadow, no gradient
+ * and no rounded corner. A line separates the bar, the menu and the page. */
+
+/* The font is a file of the console. No page loads a font from another site. It is the
+ * variable font of the repository google/fonts, at its commit 4662aa00, compressed as
+ * WOFF2 with no glyph removed. Its licence is beside it. */
+@font-face{font-family:"JetBrains Mono"; font-style:normal; font-weight:100 800;
+  font-display:swap; src:url("fonts/JetBrainsMono-Variable.woff2") format("woff2");}
+
+/* The values that every rule below takes its colours and its font from. */
+:root{
+  color-scheme:dark;
+  --page:#0E111A;
+  --frame:#0A0C13;
+  --surface:#232838;
+  --hover:#151927;
+  --row-hover:#121623;
+  --border:#232838;
+  --hairline:#181C28;
+  --ink:#DCE1EE;
+  --ink-secondary:rgba(220,225,238,0.55);
+  --ink-label:rgba(220,225,238,0.66);
+  --icon:#8890A6;
+  /* The turquoise of a link, of the current item of the menu and of the main button. */
+  --accent:#5EEAD4;
+  --amber:#FBBF24;
+  /* The colours of the three phases of an app: running, starting, cannot start. */
+  --running:#A3E635;
+  --starting:#FBBF24;
+  --cannot-start:#FB7185;
+  --font:"JetBrains Mono", ui-monospace, Menlo, monospace;
+}
+
+*{box-sizing:border-box; margin:0; padding:0;}
+html, body{height:100%;}
+body{font-family:var(--font); font-size:13px; font-weight:400; line-height:1.5;
+  background:var(--page); color:var(--ink);
+  display:flex; flex-direction:column; height:auto; min-height:100%;}
+a{color:var(--accent); text-decoration:underline; text-underline-offset:2px;}
+a:focus-visible, button:focus-visible{outline:2px solid var(--accent); outline-offset:2px;}
+
+/* The text styles. */
+.t-page{font-size:20px; font-weight:600; line-height:1.25;}
+.t-name{font-size:13px; font-weight:600; line-height:1.4;}
+.t-label{font-size:11px; font-weight:600; line-height:1; text-transform:uppercase;
+  letter-spacing:0.06em; color:var(--ink-label);}
+.t-mono-small{font-size:12px; line-height:1.7; overflow-wrap:anywhere;}
+
+/* The bar at the top of every page: the word "Polder", after "~/" as in a terminal's
+ * prompt. A screen reader reads the word only. */
+.bar{display:flex; align-items:center; padding:16px 28px; background:var(--frame);
+  border-bottom:1px solid var(--border);}
+.bar a.home{color:var(--ink); text-decoration:none;}
+.wordmark{font-size:15px; font-weight:600;}
+.wordmark::before{content:"~/" / ""; color:var(--ink-secondary);}
+
+/* The two columns under the bar: the menu, then the page. The current item of the menu
+ * starts with "> ". */
+.columns{flex:1; display:flex; min-height:0;}
+.menu{width:200px; flex:none; padding:20px 12px; background:var(--frame);
+  border-right:1px solid var(--border); display:flex; flex-direction:column; gap:4px;}
+.menu a{display:block; padding:8px 10px; font-size:13px; font-weight:600;
+  line-height:1.4; color:var(--ink-secondary); text-decoration:none;}
+.menu a:hover{background:var(--hover); color:var(--ink);}
+.menu a.current{background:var(--surface); color:var(--accent);}
+.menu a.current::before{content:"> " / "";}
+.page{flex:1; min-width:0;}
+
+/* The figures above the table: how many apps, how many in each phase, and how many that
+ * wait for approval. Each figure of a phase is in the colour of that phase. */
+.figures{display:flex; flex-wrap:wrap; border-bottom:1px solid var(--border);}
+.figure{display:flex; flex-direction:column; gap:8px; padding:20px 28px 18px;
+  border-right:1px solid var(--hairline); min-width:132px;}
+.figure .number{font-size:26px; font-weight:600; line-height:1;
+  font-variant-numeric:tabular-nums;}
+.figure.running .number{color:var(--running);}
+.figure.starting .number{color:var(--starting);}
+.figure.cannot-start .number{color:var(--cannot-start);}
+.figure.waiting-for-approval .number{color:var(--ink-secondary);}
+
+/* The table of apps. Its lines run from the menu to the edge of the window. Every row has
+ * the same height: each cell is one line, and a text that does not fit ends with an
+ * ellipsis. */
+.scroll{overflow-x:auto;}
+.apps{width:100%; min-width:620px; border-collapse:collapse; table-layout:fixed;}
+.apps th{text-align:left; padding:18px 12px 8px; border-bottom:1px solid var(--border);
+  font-size:12px; font-weight:600; line-height:1.45; color:var(--ink-secondary);}
+.apps td{height:54px; padding:0 12px; border-bottom:1px solid var(--hairline);
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+.apps th:first-child, .apps td:first-child{padding-left:28px;}
+.apps th:last-child, .apps td:last-child{padding-right:22px; text-align:right;}
+.apps tbody tr:hover{background:var(--row-hover);}
+.column-app{width:40%;}
+.column-phase{width:32%;}
+.column-open{width:64px;}
+.app{display:flex; align-items:center; gap:12px; min-width:0;}
+/* Draws the link of an app's name as a name, and underlines it under the pointer. */
+.app a.t-name{color:var(--ink); text-decoration:none; overflow:hidden;
+  text-overflow:ellipsis;}
+.app a.t-name:hover{text-decoration:underline;}
+/* The icon at the end of a row opens the app itself. */
+a.open{display:inline-flex; align-items:center; justify-content:center;
+  width:30px; height:30px; color:var(--icon); vertical-align:middle;}
+a.open:hover{background:var(--hover); color:var(--ink);}
+.empty{color:var(--ink-secondary); font-size:12.5px; line-height:1.55; padding:14px 28px;}
+
+/* The mark that stands for an app: its first letter, in one of four colours, between
+ * brackets. A screen reader reads the letter only. */
+.tile{min-width:34px; height:34px; font-size:14px; font-weight:700; line-height:1.4;
+  display:inline-flex; align-items:center; flex:none; position:relative;}
+.tile::before{content:"[" / ""; color:var(--ink-secondary); font-weight:400;}
+.tile::after{content:"]" / ""; color:var(--ink-secondary); font-weight:400;}
+.tile.large{min-width:44px; height:44px; font-size:18px;}
+.tile.hue-60{color:#FB923C;}
+.tile.hue-155{color:#A3E635;}
+.tile.hue-250{color:#60A5FA;}
+.tile.hue-300{color:#F472B6;}
+
+/* The phase of an app: the word, on a block tinted with the colour of the phase. */
+.phase{display:inline-flex; align-items:center; padding:3px 10px; font-size:12px;
+  font-weight:500; line-height:1.4;}
+.phase.running{background:color-mix(in srgb, var(--running) 17%, transparent);}
+.phase.starting{background:color-mix(in srgb, var(--starting) 17%, transparent);}
+.phase.cannot-start{background:color-mix(in srgb, var(--cannot-start) 18%, transparent);}
+
+/* Gives a status that waits for approval a grey background. */
+.phase.waiting-for-approval{background:var(--surface);}
+/* Shows the two statuses of an app side by side, each on one line. The second one is a
+ * link. In a row of the list, it ends with an ellipsis when the cell is too narrow for
+ * both. On the page of an app, it goes under the first one. */
+.statuses{display:flex; gap:6px; min-width:0; white-space:nowrap;}
+.app-title .statuses{flex-wrap:wrap;}
+.statuses .phase{flex:none;}
+.statuses a.phase{flex:0 1 auto; min-width:0; color:var(--ink); text-decoration:none;}
+.statuses a.phase:hover{text-decoration:underline;}
+.statuses a.phase span{min-width:0; overflow:hidden; text-overflow:ellipsis;}
+/* Draws a red dot beside the mark of an app that a PublishRequest names. */
+.tile .dot{position:absolute; top:-2px; right:-8px; width:12px; height:12px;
+  border-radius:50%; background:var(--cannot-start); border:2px solid var(--page);}
+
+/* A number in a small grey box: the number of hosts. */
+.count{background:var(--surface); padding:2px 8px; font-size:12px;
+  color:var(--ink-label); font-variant-numeric:tabular-nums;}
+
+/* The page of one app. Its lines run from the menu to the edge of the window, as the
+ * table's lines do. */
+.detail{padding:22px 0 48px; display:flex; flex-direction:column; gap:24px;}
+.detail > .crumbs, .detail > .app-head, .detail > .section{padding:0 28px;}
+.crumbs{display:flex; gap:8px; font-size:13px; color:var(--ink-secondary);}
+.app-head{display:flex; align-items:center; gap:14px; flex-wrap:wrap;}
+.app-title{display:flex; flex-direction:column; align-items:flex-start; gap:2px;
+  flex:1; min-width:0;}
+a.button{background:var(--accent); color:var(--page); padding:10px 18px;
+  font-size:13px; font-weight:600; line-height:1.4; text-decoration:none; flex:none;}
+/* Gives the button that asks the person to review a new version an amber background. */
+a.button.review{background:var(--amber); color:var(--page);}
+/* Shows the buttons beside the title of a page side by side. On the page of a
+ * PublishRequest, "Refuse" is the quiet one. */
+.app-head .buttons{display:flex; gap:10px; flex:none;}
+button.button{background:var(--accent); color:var(--page); border:1px solid var(--accent);
+  padding:10px 18px; font-family:var(--font); font-size:13px; font-weight:600;
+  line-height:1.4; cursor:pointer;}
+button.button.quiet{background:transparent; color:var(--ink); border-color:var(--border);}
+.facts{display:flex; flex-direction:column; border-top:1px solid var(--hairline);}
+.facts > div{display:flex; gap:16px; align-items:baseline; padding:12px 28px;
+  border-bottom:1px solid var(--hairline);}
+.facts dt{width:120px; flex:none;}
+.facts dd{min-width:0; font-size:13px; overflow-wrap:anywhere;}
+.section{display:flex; flex-direction:column; gap:12px;}
+.section h2{display:flex; align-items:center; gap:8px;}
+.hosts{list-style:none; display:flex; flex-wrap:wrap; gap:8px;}
+.hosts li{font-size:12px; background:var(--surface); padding:5px 10px;
+  overflow-wrap:anywhere;}
+.hosts .port{color:var(--ink-secondary);}
+
+/* Shows what a PublishRequest changes in a published app as rows of one line each, with
+ * a line from the menu to the edge of the window under each row. */
+.changes h2{display:flex; align-items:center; gap:8px; padding:0 28px 12px;
+  border-bottom:1px solid var(--hairline);}
+.changes ul{list-style:none;}
+.changes li{display:flex; align-items:center; gap:14px; height:54px; padding:0 28px;
+  border-bottom:1px solid var(--hairline); white-space:nowrap; overflow:hidden;}
+.change{width:92px; flex:none; display:inline-flex; align-items:center; gap:6px;
+  padding:3px 10px 3px 9px; font-size:12px; font-weight:500; line-height:1.4;}
+.change .sign{font-size:12px; font-weight:600;}
+.changes .added .change{background:color-mix(in srgb, var(--running) 17%, transparent);}
+.changes .added .sign{color:var(--running);}
+.changes .removed .change{background:color-mix(in srgb, var(--cannot-start) 18%, transparent);}
+.changes .removed .sign{color:var(--cannot-start);}
+.changes .removed .value{text-decoration:line-through; color:var(--ink-secondary);}
+.changes .changed .change{background:var(--surface);}
+.changes .kind{width:56px; flex:none; font-size:13px; color:var(--ink-secondary);}
+.changes .value{font-size:12px; overflow:hidden; text-overflow:ellipsis;}
+.changes .port, .changes .arrow, .changes .old{color:var(--ink-secondary);}
+
+/* Shows a page that has no menu as one box, centred under the bar: the page of a
+ * PublishRequest that does not exist. */
+.without-menu{flex:1; display:flex; justify-content:center; align-items:flex-start;
+  padding:48px 20px 56px; background:var(--frame);}
+.without-menu .box{width:100%; max-width:520px; background:var(--page);
+  border:1px solid var(--border); padding:28px; display:flex;
+  flex-direction:column; gap:8px;}
+.without-menu p{color:var(--ink-secondary); font-size:13px;}
+
+/* On a narrow screen, the menu lies above the page, and the table scrolls sideways. */
+@media (max-width:640px){
+  .columns{flex-direction:column;}
+  .menu{width:auto; flex-direction:row; padding:8px 12px; border-right:none;
+    border-bottom:1px solid var(--border);}
+  .bar{padding:14px 16px;}
+  .figure{min-width:50%; padding:16px;}
+  .detail{padding:18px 0 32px;}
+  .detail > .crumbs, .detail > .app-head, .detail > .section{padding:0 16px;}
+  /* Gives the two buttons a row of their own, so that they do not squeeze the title. */
+  .app-head .buttons{flex-basis:100%;}
+  .facts > div{flex-direction:column; gap:6px; padding:12px 16px;}
+  .changes h2, .changes li{padding-left:16px; padding-right:16px;}
+}

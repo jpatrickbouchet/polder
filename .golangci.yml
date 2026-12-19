@@ -1,0 +1,22 @@
+# The configuration of golangci-lint. It checks the Go code of the whole repository:
+# golangci-lint run
+version: "2"
+
+linters:
+  # Only the linters of this list run.
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+  exclusions:
+    # errcheck does not report the error of a Close, a Flush or a print that the code
+    # does not check.
+    presets:
+      - std-error-handling
+
+formatters:
+  enable:
+    - gofmt

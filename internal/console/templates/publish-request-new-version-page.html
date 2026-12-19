@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>New version of {{.PublishedApp.Name}} · Polder</title>
+  <link rel="stylesheet" href="/console/assets/console.css">
+</head>
+<body>
+  {{- template "bar"}}
+  <div class="columns">
+    {{- template "menu"}}
+    <main class="page detail">
+      <nav class="crumbs">
+        <a href="/console/apps">Apps</a><span>/</span>
+        <a href="/console/apps/{{.PublishedApp.Name}}">{{.PublishedApp.Name}}</a><span>/</span>
+        New version
+      </nav>
+      <div class="app-head">
+        <span class="tile large {{.PublishedApp.TileHueClass}}">{{.PublishedApp.TileLetter}}</span>
+        <div class="app-title">
+          <h1 class="t-page">New version of {{.PublishedApp.Name}}</h1>
+          <span class="phase waiting-for-approval">Waiting for approval</span>
+        </div>
+        {{- template "publish-request-buttons" .PublishRequestID}}
+      </div>
+      <section class="changes">
+        <h2 class="t-label">What changes<span class="count">{{.ChangeCount}}</span></h2>
+        <ul>
+          {{- range .AddedHosts}}
+          <li class="added">
+            <span class="change"><span class="sign">+</span> Added</span>
+            <span class="kind">Host</span>
+            <span class="value">{{.}}<span class="port">:443</span></span>
+          </li>
+          {{- end}}
+          {{- range .RemovedHosts}}
+          <li class="removed">
+            <span class="change"><span class="sign">&minus;</span> Removed</span>
+            <span class="kind">Host</span>
+            <span class="value">{{.}}:443</span>
+          </li>
+          {{- end}}
+          {{- if .HasNewImage}}
+          <li class="changed">
+            <span class="change"><span class="sign">~</span> Changed</span>
+            <span class="kind">Image</span>
+            <span class="value">
+              <span class="old">{{.PublishedApp.ImageDigestStart}}</span>
+              <span class="arrow">&rarr;</span>
+              {{.RequestedApp.ImageDigestStart}}
+            </span>
+          </li>
+          {{- end}}
+        </ul>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

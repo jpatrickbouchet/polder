@@ -1,0 +1,79 @@
+# The app, in a pod of its own, with its Service and its route. The backend fills this
+# file in once the egress proxy has an address, and applies it last, after
+# app-namespace.yaml and app-egress-proxy.yaml.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: app
+  namespace: {{quote .Namespace}}
+spec:
+  replicas: 1
+  # No strategy is set, so Kubernetes uses its default one: a new version must be ready
+  # before the version before is stopped. A version that cannot start then leaves the
+  # app running.
+  selector:
+    matchLabels:
+      role: app
+  template:
+    metadata:
+      labels:
+        # The network rule finds the app's pod by this label.
+        role: app
+    spec:
+      # Security: the app gets no credential for the cluster's API.
+      automountServiceAccountToken: false
+      containers:
+        - name: app
+          image: {{quote .AppImage}}
+          # The node pulls the image from Polder's registry.
+          # Security: the app does not run as root, cannot gain privileges, holds no Linux
+          # capability, and has its system calls filtered. The "restricted" level of the
+          # app's namespace asks it of every container.
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+            seccompProfile:
+              type: RuntimeDefault
+          ports:
+            - containerPort: {{.AppPort}}
+          # The pod is ready when the app accepts connections.
+          readinessProbe:
+            tcpSocket:
+              port: {{.AppPort}}
+          env:
+            # The address of the app's egress proxy. It is an address and not a name, because
+            # the app cannot look up a name.
+            - name: HTTPS_PROXY
+              value: {{quote .Proxy}}
+---
+# The app's Service. The gateway sends the requests for the app to it.
+apiVersion: v1
+kind: Service
+metadata:
+  name: app
+  namespace: {{quote .Namespace}}
+spec:
+  selector:
+    role: app
+  ports:
+    - port: {{.AppPort}}
+---
+# The app's route. It gives the gateway of kind-cluster/gateway.yaml the app's host name and
+# the app's Service.
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: app
+  namespace: {{quote .Namespace}}
+spec:
+  parentRefs:
+    - name: {{quote .GatewayName}}
+      namespace: {{quote .GatewayNamespace}}
+  hostnames:
+    - {{quote .AppHostName}}
+  rules:
+    - backendRefs:
+        - name: app
+          port: {{.AppPort}}
